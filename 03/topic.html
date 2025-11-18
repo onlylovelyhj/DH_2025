@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영화 '나우 유 씨미 3' 토픽 분석</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Warm Neutral (bg-neutral-50) with White Cards and Indigo Accents -->
+    <!-- Application Structure Plan: 
+        1.  **Header:** Title of the report.
+        2.  **Section 1: Analysis Overview & Main Chart:** A two-column layout. Left side explains the analysis (what topic modeling is). Right side shows the primary visualization (Doughnut chart of topic distribution) for an immediate high-level summary.
+        3.  **Section 2: Interactive Topic Deep Dive:** This is the core interactive component. A tabbed interface allows users to select "Topic 1", "Topic 2", or "Topic 3". Clicking a tab dynamically displays the detailed analysis for that topic, including its keywords, a summary of its content, and representative example reviews.
+        4.  **Section 3: Conclusion & Insights:** A final summary section presenting the key takeaways from the report, explaining the different audience segments identified.
+        **Rationale:** This structure (Overview -> Interactive Exploration -> Conclusion) guides the user logically. It presents the main finding (the 3 topics) first, allows for self-directed exploration of the details (the "why" behind each topic), and finishes with the expert summary. The tabbed interface is crucial for preventing information overload and keeping the UI clean.
+    -->
+    <!-- Visualization & Content Choices:
+        - **Report Info: Topic Distribution (45%/30%/25%)** -> Goal: Show Proportion -> Viz/Method: Doughnut Chart (Chart.js/Canvas) -> Interaction: Hover Tooltip -> Justification: Ideal for showing the relative weight of each identified topic.
+        - **Report Info: "What is Topic Modeling?" (Text)** -> Goal: Inform/Context -> Viz/Method: Styled Text Block (HTML/Tailwind) -> Interaction: None -> Justification: Provides necessary context for users unfamiliar with the analysis method.
+        - **Report Info: Topic 1, 2, 3 Details (Keywords, Summary, Reviews)** -> Goal: Explore Details -> Viz/Method: Tabbed Interface (HTML/JS) -> Interaction: Click tabs to switch content -> Justification: This is the primary interactive element. It segments the detailed findings into manageable chunks, allowing users to focus on one topic at a time.
+        - **Report Info: Conclusion/Insights (Text)** -> Goal: Summarize -> Viz/Method: Styled Text Card (HTML/Tailwind) -> Interaction: None -> Justification: Presents the final, actionable insights from the analysis.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+                max-height: 400px;
+            }
+        }
+        .tab-btn.active {
+            border-color: #4f46e5; /* indigo-600 */
+            background-color: #eef2ff; /* indigo-50 */
+            color: #4338ca; /* indigo-700 */
+            font-weight: 600;
+        }
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-neutral-100 text-neutral-900">
+
+    <main class="container mx-auto p-4 md:p-8 max-w-5xl">
+        <!-- Header -->
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl md:text-4xl font-bold text-neutral-800">영화 '나우 유 씨미 3' 토픽 모델링 분석</h1>
+            <p class="text-lg text-neutral-600 mt-2">관람객 리뷰(n=50)에서 핵심 주제를 발견합니다.</p>
+        </header>
+
+        <!-- Section 1: Overview & Main Chart -->
+        <section id="overview" class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <!-- What is Topic Modeling? -->
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-neutral-200 flex flex-col justify-center">
+                <h2 class="text-2xl font-semibold mb-4 text-neutral-800">토픽 모델링이란?</h2>
+                <p class="text-neutral-700 leading-relaxed">
+                    토픽 모델링은 수집된 텍스트 데이터(감상평)에서 숨겨진 '주제'들을 자동으로 찾아내는 텍스트 마이닝 기법입니다.
+                    이 분석을 통해 관객들이 주로 <span class="font-bold text-indigo-600">'무엇에 대해'</span> 이야기하고 있는지 파악할 수 있습니다.
+                </p>
+                <p class="text-neutral-700 leading-relaxed mt-3">
+                    예를 들어, "재미있다", "즐겁다"라는 단어가 자주 함께 등장하면 '오락성'이라는 하나의 주제로, "1편", "아쉽다"가 함께 등장하면 '전작 비교'라는 주제로 묶어낼 수 있습니다.
+                </p>
+            </div>
+            
+            <!-- Main Chart -->
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-neutral-200">
+                <h2 class="text-2xl font-semibold mb-4 text-center text-neutral-800">관람평 핵심 주제 분포</h2>
+                <p class="text-sm text-neutral-600 text-center mb-4">
+                    관람평을 3개의 핵심 주제로 분류한 결과, '오락성'에 대한 언급이 45%로 가장 큰 비중을 차지했습니다.
+                </p>
+                <div class="chart-container">
+                    <canvas id="topicChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Interactive Topic Deep Dive -->
+        <section id="deep-dive" class="bg-white p-6 md:p-8 rounded-lg shadow-sm border border-neutral-200">
+            <h2 class="text-2xl font-semibold mb-6 text-neutral-800">주요 토픽 상세 분석</h2>
+            <p class="text-neutral-700 leading-relaxed mb-6">
+                아래 탭을 클릭하여 각 주제의 상세 내용, 주요 키워드 및 대표 감상평을 확인해 보세요.
+            </p>
+
+            <!-- New Button Added Here -->
+            <div class="mb-6">
+                <a href="topic.html" class="inline-block bg-pink-600 text-white font-semibold px-6 py-3 rounded-lg shadow-md hover:bg-pink-700 transition-colors duration-200">
+                    토픽 모델링분석
+                </a>
+            </div>
+
+            <!-- Tab Navigation -->
+            <nav class="flex flex-col sm:flex-row gap-2 mb-6">
+                <button class="tab-btn active flex-1 py-3 px-4 border-b-4 text-left sm:text-center transition-all duration-200 rounded-t-lg" data-tab="topic1">
+                    <span class="text-lg font-semibold">Topic 1: 오락성 및 '킬링타임'</span>
+                    <span class="block text-sm text-neutral-600">가장 큰 비중 (45%)</span>
+                </button>
+                <button class="tab-btn flex-1 py-3 px-4 border-b-4 border-transparent text-left sm:text-center transition-all duration-200 rounded-t-lg text-neutral-600 hover:bg-neutral-50" data-tab="topic2">
+                    <span class="text-lg font-semibold">Topic 2: '호스맨'과 시리즈 팬덤</span>
+                    <span class="block text-sm text-neutral-600">시리즈 팬의 지지 (30%)</span>
+                </button>
+                <button class="tab-btn flex-1 py-3 px-4 border-b-4 border-transparent text-left sm:text-center transition-all duration-200 rounded-t-lg text-neutral-600 hover:bg-neutral-50" data-tab="topic3">
+                    <span class="text-lg font-semibold">Topic 3: 1편 비교 및 마술 비판</span>
+                    <span class="block text-sm text-neutral-600">비판적 시각 (25%)</span>
+                </button>
+            </nav>
+
+            <!-- Tab Content Panels -->
+            <div id="tab-panels">
+                <!-- Topic 1 Panel -->
+                <div id="topic1" class="tab-panel active">
+                    <h3 class="text-xl font-semibold text-neutral-800 mb-4">Topic 1. 오락성 및 '킬링타임'</h3>
+                    <p class="text-neutral-700 leading-relaxed mb-6">
+                        영화의 깊이나 스토리의 개연성보다는, 2시간 동안 즐겁게 볼 수 있는 '오락 영화'로서의 기능에 초점을 맞춘 주제입니다. "재미있다"는 직관적인 감상평이 압도적으로 많았으며, "킬링타임용"이라는 키워드로 그 성격이 요약됩니다.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h4 class="font-semibold text-neutral-700 mb-3">주요 키워드</h4>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="bg-indigo-100 text-indigo-800 text-sm font-medium px-3 py-1 rounded-full">재미</span>
+                                <span class="bg-indigo-100 text-indigo-800 text-sm font-medium px-3 py-1 rounded-full">킬링타임</span>
+                                <span class="bg-indigo-100 text-indigo-800 text-sm font-medium px-3 py-1 rounded-full">즐거운</span>
+                                <span class="bg-indigo-100 text-indigo-800 text-sm font-medium px-3 py-1 rounded-full">신나게</span>
+                                <span class="bg-indigo-100 text-indigo-800 text-sm font-medium px-3 py-1 rounded-full">볼만함</span>
+                                <span class="bg-indigo-100 text-indigo-800 text-sm font-medium px-3 py-1 rounded-full">지루하지 않고</span>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-neutral-700 mb-3">대표 감상평</h4>
+                            <blockquote class="border-l-4 border-indigo-300 pl-4 py-2 mb-3 bg-neutral-50 rounded-r-lg">
+                                <p class="text-sm text-neutral-700 italic">"킬링타임용 킬링타임용"</p>
+                                <footer class="text-xs text-neutral-500 mt-1">- (ID 9)</footer>
+                            </blockquote>
+                            <blockquote class="border-l-4 border-indigo-300 pl-4 py-2 bg-neutral-50 rounded-r-lg">
+                                <p class="text-sm text-neutral-700 italic">"완전 재밌음. 시간 가는 줄 모름"</p>
+                                <footer class="text-xs text-neutral-500 mt-1">- (ID 33)</footer>
+                            </blockquote>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Topic 2 Panel -->
+                <div id="topic2" class="tab-panel">
+                    <h3 class="text-xl font-semibold text-neutral-800 mb-4">Topic 2. '호스맨'의 귀환과 시리즈 팬덤</h3>
+                    <p class="text-neutral-700 leading-relaxed mb-6">
+                        2편 이후 9년 만에 돌아온 시리즈와 기존 배우들('호스맨')의 복귀 자체를 반기는 주제입니다. 영화의 완성도를 떠나, "오랫만에 다시 모인" 배우들을 보는 것만으로도 "돈과 시간이 아깝지 않았다"는 팬덤의 충성심과 향수가 드러납니다.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h4 class="font-semibold text-neutral-700 mb-3">주요 키워드</h4>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">호스맨</span>
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">추억</span>
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">9년</span>
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">2편</span>
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">시리즈</span>
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">반가움</span>
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">배우</span>
+                                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">케미</span>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-neutral-700 mb-3">대표 감상평</h4>
+                            <blockquote class="border-l-4 border-green-300 pl-4 py-2 mb-3 bg-neutral-50 rounded-r-lg">
+                                <p class="text-sm text-neutral-700 italic">"2편 이후 9년이란 시간이 지나서인가... 오랫만에 다시 모인 호스맨들을 극장에서 만나볼 수 있던 것 만으로도 돈과 시간이 아깝지 않았다."</p>
+                                <footer class="text-xs text-neutral-500 mt-1">- (ID 3)</footer>
+                            </blockquote>
+                            <blockquote class="border-l-4 border-green-300 pl-4 py-2 bg-neutral-50 rounded-r-lg">
+                                <p class="text-sm text-neutral-700 italic">"모두가 모인 걸 봤으니 그걸로 됐다."</p>
+                                <footer class="text-xs text-neutral-500 mt-1">- (ID 48)</footer>
+                            </blockquote>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Topic 3 Panel -->
+                <div id="topic3" class="tab-panel">
+                    <h3 class="text-xl font-semibold text-neutral-800 mb-4">Topic 3. 1편과의 비교 및 '마술' 연출 비판</h3>
+                    <p class="text-neutral-700 leading-relaxed mb-6">
+                        1편의 높은 완성도와 충격적인 반전을 기준으로 3편을 평가하는 비판적 시각이 담긴 주제입니다. 특히 "마술"이라는 영화의 정체성이 "액션"이나 "스토리"에 밀려 아쉽다는 의견("나우유씨미다운 마술 연출도 별로 없고... 실망함")이 이 토픽의 핵심입니다.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h4 class="font-semibold text-neutral-700 mb-3">주요 키워드</h4>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">1편</span>
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">마술</span>
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">아쉽다</span>
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">실망</span>
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">액션</span>
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">과해요</span>
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">긴장감</span>
+                                <span class="bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full">2편과 대동소이</span>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-neutral-700 mb-3">대표 감상평</h4>
+                            <blockquote class="border-l-4 border-red-300 pl-4 py-2 mb-3 bg-neutral-50 rounded-r-lg">
+                                <p class="text-sm text-neutral-700 italic">"나우유씨미다운 마술 연출도 별로 없고... 실망함"</p>
+                                <footer class="text-xs text-neutral-500 mt-1">- (ID 36)</footer>
+                            </blockquote>
+                            <blockquote class="border-l-4 border-red-300 pl-4 py-2 bg-neutral-50 rounded-r-lg">
+                                <p class="text-sm text-neutral-700 italic">"액션 시퀀스보다 마술에 집중했으면 좋았을텐데... 넘 과해요 ㅜㅜ"</p>
+                                <footer class="text-xs text-neutral-500 mt-1">- (ID 34)</footer>
+                            </blockquote>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Conclusion & Insights -->
+        <section id="conclusion" class="mt-8 bg-white p-6 md:p-8 rounded-lg shadow-sm border border-neutral-200">
+            <div class="flex flex-col sm:flex-row justify-between sm:items-center mb-6">
+                <h2 class="text-2xl font-semibold text-neutral-800">결론 및 인사이트</h2>
+                <a href="index.html" class="inline-block bg-blue-600 text-white font-semibold px-5 py-2 rounded-lg shadow-md hover:bg-blue-700 transition-colors duration-200 mt-4 sm:mt-0">
+                    감성분석
+                </a>
+            </div>
+            <p class="text-neutral-700 leading-relaxed mb-6">
+                토픽 분석 결과, '나우 유 씨미 3'의 관객은 크게 <span class="font-bold">세 집단</span>으로 나뉩니다. 각 집단은 영화에 대해 서로 다른 기대와 평가 기준을 가지고 있었습니다.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div class="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+                    <h4 class="font-bold text-indigo-800 mb-1">1. 가벼운 오락 영화 소비자</h4>
+                    <p class="text-sm text-indigo-700">영화를 '킬링타임'용으로 소비하며, 직관적인 재미에 크게 만족하는 집단입니다. (가장 큰 비중)</p>
+                </div>
+                <div class="p-4 bg-green-50 border border-green-200 rounded-lg">
+                    <h4 class="font-bold text-green-800 mb-1">2. 시리즈 귀환을 반기는 팬덤</h4>
+                    <p class="text-sm text-green-700">'호스맨'의 복귀 자체를 즐기며, 추억과 향수를 기반으로 긍정적인 평가를 내리는 집단입니다.</p>
+                </div>
+                <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
+                    <h4 class="font-bold text-red-800 mb-1">3. 비판적 관객</h4>
+                    <p class="text-sm text-red-700">1편의 '마술'과 '긴장감'을 기대했으나, 3편의 연출에 아쉬움을 느끼며 비판적 의견을 제시하는 집단입니다.</p>
+                </div>
+            </div>
+            <div class="p-5 bg-neutral-100 rounded-lg border border-neutral-200">
+                <h3 class="text-lg font-semibold text-neutral-800 mb-2">최종 요약</h3>
+                <p class="text-neutral-700 leading-relaxed">
+                    결론적으로, '나우 유 씨미 3'는 <span class="font-bold text-indigo-600">가볍게 즐기려는 관객에게는 최고의 선택(Topic 1)</span>이 될 수 있으나, <span class="font-bold text-red-600">1편의 명성을 기억하는 기존 팬덤(Topic 3)에게는 기대에 미치지 못하는 '아쉬운' 속편</span>으로 평가받고 있습니다.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- 1. DATA ---
+            const topicData = {
+                labels: [
+                    `Topic 1: 오락성 및 '킬링타임' (45%)`,
+                    `Topic 2: '호스맨'과 시리즈 팬덤 (30%)`,
+                    `Topic 3: 1편 비교 및 마술 비판 (25%)`
+                ],
+                data: [45, 30, 25],
+                colors: ['#4f46e5', '#16a34a', '#dc2626']
+            };
+
+            // --- 2. CHART RENDERING ---
+            const ctx = document.getElementById('topicChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: topicData.labels,
+                    datasets: [{
+                        data: topicData.data,
+                        backgroundColor: topicData.colors,
+                        borderColor: '#ffffff',
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '60%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                font: { size: 12, family: 'Inter, Noto Sans KR' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label = label.split('(')[0].trim();
+                                    }
+                                    return `${label}: ${context.raw}%`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // --- 3. INTERACTIVE TAB LOGIC ---
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const tabId = button.getAttribute('data-tab');
+
+                    // Deactivate all buttons and panels
+                    tabButtons.forEach(btn => {
+                        btn.classList.remove('active');
+                        btn.classList.add('text-neutral-600', 'hover:bg-neutral-50', 'border-transparent');
+                    });
+                    tabPanels.forEach(panel => {
+                        panel.classList.remove('active');
+                    });
+
+                    // Activate the clicked button
+                    button.classList.add('active');
+                    button.classList.remove('text-neutral-600', 'hover:bg-neutral-50', 'border-transparent');
+                    
+                    // Activate the corresponding panel
+                    document.getElementById(tabId).classList.add('active');
+                });
+            });
+
+        });
+    </script>
+</body>
+</html>
